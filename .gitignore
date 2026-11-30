@@ -20,13 +20,17 @@ dist/
 !*.tfvars.example
 **/.build/
 
-# Lambda package artifacts
+# Lambda package artifacts (stub-lambda renamed to dashboard-api)
+**/dashboard-api/*.zip
 **/stub-lambda/*.zip
 
-# Personal Milestone 1 prep (local only; not for teammates)
+# Personal milestone prep (local only; not for teammates)
 Docs/DEMO_SCRIPT.md
 Docs/TODAY_ACTION_PLAN.md
 Docs/MILESTONE1_RUNBOOK.md
+Docs/MILESTONE2_SLIDES_OUTLINE.md
+Docs/MILESTONE2_INTEGRATION_CHECKLIST.md
+Docs/SESSION_STATE.md
 Docs/REFLECTION_*.md
 Docs/REFLECTION_*.pdf
 

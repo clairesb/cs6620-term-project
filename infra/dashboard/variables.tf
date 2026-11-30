@@ -25,3 +25,31 @@ variable "local_dev_url" {
   type    = string
   default = "http://localhost:5173/"
 }
+
+# Claire's audit S3 bucket. Leave empty to let the Lambda auto-resolve
+# the name as audit-logs-<accountId>-<region> via STS. Set explicitly
+# when integrating in a shared account whose bucket differs from the pattern.
+variable "audit_bucket" {
+  type    = string
+  default = ""
+}
+
+variable "lambda_log_level" {
+  type    = string
+  default = "info"
+}
+
+# ARN of Claire's write-side orchestrator Lambda. When supplied, the
+# POST /scans/run route is created on API Gateway and forwarded to this
+# Lambda. Leave empty during development to leave the route unwired.
+variable "orchestrator_lambda_arn" {
+  type    = string
+  default = ""
+}
+
+# function_name (not ARN) of the orchestrator Lambda. Used only when granting
+# API Gateway invoke permission. If the ARN is supplied, this must be too.
+variable "orchestrator_lambda_function_name" {
+  type    = string
+  default = ""
+}
