@@ -52,6 +52,6 @@ See `variables.tf`. Key ones:
 
 ## Related docs
 
-- `../../Docs/architecture-integrated.html` — Milestone 2 integrated architecture
-- `../../Docs/ORCHESTRATOR_API_CONTRACT.md` — event shape Claire's orchestrator will receive
-- `../../Docs/ROLE3_WALKTHROUGH.md` — bilingual deep-dive
+- `../../Docs/milestone-2/architecture-integrated.html` — Milestone 2 integrated architecture
+- `../../Docs/milestone-2/ORCHESTRATOR_API_CONTRACT.md` — event shape Claire's orchestrator will receive
+- `../../Docs/milestone-1/ROLE3_WALKTHROUGH.md` — bilingual deep-dive

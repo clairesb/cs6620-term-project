@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard Slice — Architecture & Workflows</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #fbbf24;
+    --border: #334155;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+  }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 32px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 24px; }
+  header .sub { color: var(--muted); font-size: 14px; }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+  section h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    color: var(--accent);
+  }
+  section .lede {
+    color: var(--muted);
+    font-size: 14px;
+    margin: 0 0 20px;
+  }
+  .diagram { background: #0b1220; border-radius: 8px; padding: 12px; overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { color: var(--accent2); font-weight: 600; background: #0b1220; }
+  tr:last-child td { border-bottom: none; }
+  code {
+    background: #0b1220;
+    color: #a5f3fc;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .pill.me   { background: #0ea5e9; color: #012a3c; }
+  .pill.team { background: #64748b; color: #0f172a; }
+  .pill.stub { background: #fbbf24; color: #3b2d00; }
+  .legend { display: flex; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 40px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Dashboard Slice — Architecture &amp; Workflows</h1>
+    <div class="sub">
+      Role 3 (Frontend &amp; Integration) · CS6620 Group 3 · Cloud-Based Compliance &amp; Audit Platform
+    </div>
+    <div class="legend">
+      <span><span class="pill me">MY SLICE</span> built + owned by me</span>
+      <span><span class="pill team">TEAMMATE</span> future work — not in Milestone 1</span>
+      <span><span class="pill stub">STUB</span> placeholder for teammate's deliverable</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>1. Deployed AWS architecture</h2>
+    <p class="lede">
+      What actually exists in the AWS account after <code>terraform apply</code>. Teammate resources
+      (RDS, ECS Fargate, EventBridge, Object-Lock S3) are grayed out — they will appear in the final-presentation
+      stack but are not part of this Milestone 1 slice.
+    </p>
+    <div class="diagram">
+      <pre class="mermaid">
+graph TB
+    User((Compliance Officer<br/>Browser))
+
+    subgraph "My slice (deployed today)"
+        direction TB
+        CF["CloudFront Distribution<br/><small>HTTPS + global cache + SPA rewrite</small>"]
+        S3["S3 Bucket (private)<br/><small>React build output</small>"]
+        Cog["Cognito User Pool<br/><small>reviewer / operator / admin groups</small>"]
+        HostedUI["Cognito Hosted UI<br/><small>managed login page</small>"]
+        APIGW["API Gateway (HTTP API)<br/><small>+ JWT authorizer</small>"]
+        Lambda["Stub Lambda (Node 20)<br/><small>returns canned SAST + Pentest scans</small>"]
+        LogsAPI["CloudWatch Logs<br/><small>/aws/apigw/..</small>"]
+        LogsLam["CloudWatch Logs<br/><small>/aws/lambda/..</small>"]
+    end
+
+    subgraph "Teammate scope (future)"
+        direction TB
+        ECS["ECS Fargate<br/><small>real SAST + Pentest scanners</small>"]
+        RDS[("RDS PostgreSQL<br/><small>scan metadata</small>")]
+        S3R["S3 (Object Lock)<br/><small>immutable reports</small>"]
+        EB["EventBridge<br/><small>cron trigger</small>"]
+        RealLambda["Real Orchestrator Lambda<br/><small>replaces my stub</small>"]
+    end
+
+    User -- "HTTPS" --> CF
+    CF --> S3
+    User -- "OAuth code flow" --> HostedUI
+    HostedUI --> Cog
+    User -- "fetch + Bearer JWT" --> APIGW
+    APIGW -- "verify JWT (public key from)" --> Cog
+    APIGW --> Lambda
+    APIGW --> LogsAPI
+    Lambda --> LogsLam
+
+    RealLambda -. "swaps in later" .-> Lambda
+    EB -. future .-> RealLambda
+    RealLambda -. future .-> ECS
+    ECS -. future .-> RDS
+    ECS -. future .-> S3R
+
+    classDef mine fill:#0ea5e9,stroke:#0369a1,color:#012a3c,font-weight:bold;
+    classDef stub fill:#fbbf24,stroke:#b45309,color:#3b2d00,font-weight:bold;
+    classDef team fill:#334155,stroke:#475569,color:#94a3b8,stroke-dasharray:4 4;
+    class CF,S3,Cog,HostedUI,APIGW,LogsAPI,LogsLam mine;
+    class Lambda stub;
+    class ECS,RDS,S3R,EB,RealLambda team;
+      </pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Sign-in flow (OAuth 2.0 authorization code)</h2>
+    <p class="lede">
+      The browser goes to Cognito's Hosted UI, logs the user in, redirects back with a one-time
+      <code>code</code>, and Amplify silently trades that code for an ID token (JWT). The user sees two
+      redirects and a form; the JWT handling is invisible.
+    </p>
+    <div class="diagram">
+      <pre class="mermaid">
+sequenceDiagram
+    actor User as Browser
+    participant React as React App (CloudFront)
+    participant Cognito as Cognito Hosted UI
+    participant Amplify as Amplify Auth (in browser)
+
+    User->>React: Open CloudFront URL
+    User->>React: Click "Sign in with Cognito"
+    React->>Cognito: window.location → Hosted UI
+    Cognito-->>User: Login form (email + password)
+    User->>Cognito: Submit credentials
+    Cognito->>React: Redirect back with ?code=xxx
+    React->>Amplify: on mount, Amplify sees the code
+    Amplify->>Cognito: POST /oauth2/token (exchange code)
+    Cognito-->>Amplify: ID token (JWT) + refresh token
+    Amplify-->>React: fetchAuthSession() returns tokens
+    React-->>User: Renders scans list (signed in)
+      </pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Authenticated API call (GET /scans)</h2>
+    <p class="lede">
+      Every data fetch travels through the same four-layer path: Amplify attaches the JWT,
+      API Gateway verifies it locally using Cognito's public key (no network call to Cognito),
+      and Lambda returns the JSON. One call, four pieces of visible evidence (DevTools Network,
+      API Gateway access log, Lambda log, UI render).
+    </p>
+    <div class="diagram">
+      <pre class="mermaid">
+sequenceDiagram
+    participant React as Scans.tsx
+    participant API as lib/api.ts
+    participant Amplify as Amplify Auth
+    participant APIGW as API Gateway
+    participant Auth as JWT Authorizer
+    participant Lambda as Stub Lambda
+    participant CW as CloudWatch
+
+    React->>API: getScans()
+    API->>Amplify: fetchAuthSession()
+    Amplify-->>API: { idToken: "eyJ..." }
+    API->>APIGW: GET /scans<br/>Authorization: Bearer eyJ...
+    APIGW->>Auth: validate JWT
+    Auth-->>APIGW: ✓ issuer + audience + signature + exp
+    APIGW->>Lambda: invoke (event with claims)
+    Lambda-->>APIGW: 200 { scans: [SAST, Pentest] }
+    APIGW->>CW: access log entry (status=200)
+    Lambda->>CW: handler log
+    APIGW-->>API: 200 JSON
+    API-->>React: render table (2 rows)
+      </pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Export evidence (POST /scans/{id}/export)</h2>
+    <p class="lede">
+      Same auth path, different route. The stub returns a fake S3 URL today; the real Lambda will
+      generate a presigned URL to the real evidence bundle in the Object-Lock bucket (teammate work).
+    </p>
+    <div class="diagram">
+      <pre class="mermaid">
+sequenceDiagram
+    actor User
+    participant React
+    participant APIGW as API Gateway
+    participant Lambda as Stub Lambda (today)
+    participant Real as Real Lambda (later)
+    participant S3L as S3 Object Lock bucket
+
+    User->>React: Click "Export" on scan-xxx
+    React->>APIGW: POST /scans/scan-xxx/export<br/>+ Bearer JWT
+    APIGW->>Lambda: invoke
+    Lambda-->>APIGW: 200 { bundleUrl: "https://example.../evidence.json" }
+    APIGW-->>React: 200
+    React-->>User: alert("Evidence bundle: ...")
+
+    Note over Real,S3L: After teammate work lands,<br/>the real Lambda zips + signs a URL to S3L.
+      </pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>5. Component map — what, where, who</h2>
+    <p class="lede">
+      Every component, with: what it does, the file I wrote for it, and where to find evidence of it
+      in AWS Console during the demo.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Purpose</th>
+          <th>Code file</th>
+          <th>Where to see it on AWS</th>
+          <th>Owner</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Cognito User Pool</td>
+          <td>Identity: users, groups, MFA, passwords</td>
+          <td><code>infra/dashboard/cognito.tf</code></td>
+          <td>Console → Cognito → User pools</td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>Hosted UI</td>
+          <td>Managed login page at <code>*.auth.us-east-1.amazoncognito.com</code></td>
+          <td><code>cognito.tf</code> (<code>aws_cognito_user_pool_domain</code>)</td>
+          <td>Console → Cognito → App integration → Domain</td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>API Gateway (HTTP)</td>
+          <td>Public HTTPS front door for the dashboard API</td>
+          <td><code>infra/dashboard/apigateway.tf</code></td>
+          <td>Console → API Gateway → HTTP APIs → <code>cs6620-compliance-dev-api</code></td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>JWT Authorizer</td>
+          <td>Rejects requests without a valid Cognito JWT</td>
+          <td><code>apigateway.tf</code> (<code>aws_apigatewayv2_authorizer</code>)</td>
+          <td>Console → API Gateway → Authorization → <code>cognito-jwt</code></td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>Stub Lambda</td>
+          <td>Returns canned SAST + Pentest scan data</td>
+          <td><code>infra/dashboard/stub-lambda/index.mjs</code></td>
+          <td>Console → Lambda → <code>cs6620-compliance-dev-stub-api</code></td>
+          <td><span class="pill stub">STUB</span></td>
+        </tr>
+        <tr>
+          <td>S3 (frontend)</td>
+          <td>Hosts the compiled React bundle; private</td>
+          <td><code>infra/dashboard/hosting.tf</code></td>
+          <td>Console → S3 → <code>cs6620-compliance-dev-frontend-*</code></td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>CloudFront</td>
+          <td>Global CDN + HTTPS + SPA deep-link rescue</td>
+          <td><code>hosting.tf</code> (<code>aws_cloudfront_distribution</code>)</td>
+          <td>Console → CloudFront → Distributions</td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>CloudWatch Logs</td>
+          <td>Access logs (API Gateway) + handler logs (Lambda)</td>
+          <td>created implicitly by <code>apigateway.tf</code> + <code>lambda.tf</code></td>
+          <td>Console → CloudWatch → Log groups → <code>/aws/apigw/..</code> + <code>/aws/lambda/..</code></td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>React dashboard</td>
+          <td>UI: sign in, scan list, finding detail, export</td>
+          <td><code>frontend/src/App.tsx</code>, <code>pages/*.tsx</code></td>
+          <td>Browser → CloudFront URL</td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>Amplify Auth v6</td>
+          <td>Handles OAuth dance, stores + refreshes JWT</td>
+          <td><code>frontend/src/lib/amplify.ts</code>, <code>lib/api.ts</code></td>
+          <td>Browser DevTools → Network tab (Bearer header)</td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>Terraform</td>
+          <td>Declarative definition of everything above</td>
+          <td><code>infra/dashboard/*.tf</code></td>
+          <td>N/A — see <code>terraform apply</code> output</td>
+          <td><span class="pill me">MY SLICE</span></td>
+        </tr>
+        <tr>
+          <td>Real Orchestrator Lambda</td>
+          <td>Will call ECS scanners + RDS + Object-Lock S3</td>
+          <td>(Member 2)</td>
+          <td>—</td>
+          <td><span class="pill team">TEAMMATE</span></td>
+        </tr>
+        <tr>
+          <td>ECS Fargate scanners</td>
+          <td>Will run the real SAST + Pentest containers</td>
+          <td>(Member 1 + Member 2)</td>
+          <td>—</td>
+          <td><span class="pill team">TEAMMATE</span></td>
+        </tr>
+        <tr>
+          <td>RDS PostgreSQL</td>
+          <td>Scan metadata + findings + exports audit</td>
+          <td>(Member 1)</td>
+          <td>—</td>
+          <td><span class="pill team">TEAMMATE</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>6. Evidence-to-camera mapping</h2>
+    <p class="lede">
+      Which screen shows which component. Use this as the "what-to-click-when" cheat sheet for the recording.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Evidence the rubric wants</th><th>Where I'll show it</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>AWS infrastructure deployed and running</td><td>Cognito Console pool page, API Gateway routes page, CloudFront distribution page</td></tr>
+        <tr><td>Configuration files with execution evidence</td><td><code>terraform apply</code> scrollback with resource creation + outputs block</td></tr>
+        <tr><td>Pipeline execution with visible results</td><td>CloudWatch log entries with <code>status=200</code> after the live API call</td></tr>
+        <tr><td>Script execution demonstrating functionality</td><td><code>./scripts/deploy-frontend.sh</code> output</td></tr>
+        <tr><td>Testing / dashboards with actual data</td><td>Live browser: scans list → finding detail → export alert</td></tr>
+        <tr><td>Error-handling / troubleshooting</td><td>curl <code>/scans</code> without a JWT → 401 (I'll narrate: "proves the authorizer is enforced")</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    Open this file in a browser: <code>open Docs/architecture.html</code>
+  </footer>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: "dark",
+    themeVariables: {
+      darkMode: true,
+      primaryColor: "#1e293b",
+      primaryTextColor: "#e2e8f0",
+      primaryBorderColor: "#475569",
+      lineColor: "#94a3b8",
+      secondaryColor: "#334155",
+      tertiaryColor: "#0f172a",
+      fontSize: "13px"
+    },
+    sequence: { useMaxWidth: true, mirrorActors: false, wrap: true }
+  });
+</script>
+</body>
+</html>

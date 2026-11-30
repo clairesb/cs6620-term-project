@@ -29,9 +29,9 @@ npm run dev                       # http://localhost:5173
 
 - Cognito User Pool + API Gateway are built by `infra/dashboard/`.
 - Scan data comes from the `dashboard-api` Lambda, which reads Claire's audit S3 bucket.
-- "Run scan now" (future) will hit `POST /scans/run`, served by Claire's orchestrator Lambda. Contract: `../Docs/ORCHESTRATOR_API_CONTRACT.md`.
+- "Run scan now" (future) will hit `POST /scans/run`, served by Claire's orchestrator Lambda. Contract: `../Docs/milestone-2/ORCHESTRATOR_API_CONTRACT.md`.
 
 ## Architecture docs
 
-- `../Docs/ROLE3_WALKTHROUGH.md` — bilingual deep-dive (EN + CN) on how the pieces fit
-- `../Docs/architecture-integrated.html` — Milestone 2 integrated diagram (`open` in a browser)
+- `../Docs/milestone-1/ROLE3_WALKTHROUGH.md` — bilingual deep-dive (EN + CN) on how the pieces fit
+- `../Docs/milestone-2/architecture-integrated.html` — Milestone 2 integrated diagram (`open` in a browser)
