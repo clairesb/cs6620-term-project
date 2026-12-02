@@ -1,0 +1,28 @@
+services:
+  pentest:
+    build:
+      context: .
+      dockerfile: pentest/backend/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      SERVICE_NAME: pentest
+      AUDIT_BUCKET: ${AUDIT_BUCKET}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      PORT: 3000
+    ports:
+      - "3001:3000"
+
+  sast:
+    build:
+      context: .
+      dockerfile: sast/backend/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      SERVICE_NAME: sast
+      AUDIT_BUCKET: ${AUDIT_BUCKET}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      PORT: 3000
+    ports:
+      - "3002:3000"

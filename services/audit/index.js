@@ -6,7 +6,7 @@ import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 const BUCKET = process.env.AUDIT_BUCKET;
 if (!BUCKET) throw new Error('AUDIT_BUCKET must be set'); 
 
-const SERVICE = process.env.SERVICE_NAME ?? 'pentest';
+const SERVICE = process.env.SERVICE_NAME ?? 'sast';
 const VERSION = process.env.GIT_SHA ?? 'unknown';
 const TIMEOUT_MS = 5000; 
 const SKIP = new Set(['/health'])
