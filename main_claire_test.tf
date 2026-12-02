@@ -84,7 +84,7 @@ resource "terraform_data" "audit_bucket" {
   provisioner "local-exec" {
     when        = destroy
     environment = { AWS_DEFAULT_REGION = self.input.region }
-    command     = "aws s3 rb s3://${self.input.name} --force"
+    command = "aws s3api delete-bucket-policy --bucket ${self.input.name} || true"
   }
 }
 
