@@ -11,10 +11,15 @@ dist/
 *.tsbuildinfo
 .env.local
 .env.*.local
+output.json
+
+# Claire's local AWS credentials (from .envrc workflow)
+.credentials/
 
 # Terraform
 **/.terraform/
 *.tfstate
+*.tfstate.*
 *.tfstate.backup
 *.tfvars
 !*.tfvars.example
