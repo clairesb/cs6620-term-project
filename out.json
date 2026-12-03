@@ -1,0 +1,1 @@
+{"statusCode": 200, "headers": {"content-type": "application/json"}, "body": "{\"scanId\": \"f99ded1c-c8d9-4f54-9aef-08b772cef706\", \"status\": \"completed\", \"engine\": \"sast\", \"startedAt\": \"2026-12-03T19:46:34.308Z\", \"message\": \"Scan completed; audit records written.\"}"}
