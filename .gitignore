@@ -20,6 +20,8 @@ output.json
 **/.terraform/
 *.tfstate
 *.tfstate.*
+.terraform/
+build/
 *.tfstate.backup
 *.tfvars
 !*.tfvars.example

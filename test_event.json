@@ -1,0 +1,8 @@
+{
+  "routeKey": "POST /scans/run",
+  "requestContext": {
+    "requestId": "manual-test-1",
+    "authorizer": { "jwt": { "claims": { "sub": "test-user", "cognito:groups": "operator" } } }
+  },
+  "body": "{\"engine\":\"sast\",\"code\":\"const k = 'sk_live_abc123456789';\",\"filename\":\"t.js\"}"
+}
