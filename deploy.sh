@@ -5,10 +5,15 @@
 #
 # Prereqs: terraform >= 1.6, aws CLI, valid Learner Lab credentials
 #          (source .envrc if you use .credentials/aws).
-# Thanks, Claude!
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Works whether this file lives in scripts/ or at the repo root.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "$HERE/main_claire_test.tf" ]]; then ROOT_DIR="$HERE"; else ROOT_DIR="$(cd "$HERE/.." && pwd)"; fi
+if [[ ! -f "$ROOT_DIR/main_claire_test.tf" ]]; then
+  echo "can't find the repo root (looked for main_claire_test.tf in $ROOT_DIR)" >&2
+  exit 1
+fi
 IMAGE_TAG="${1:-}"
 if [[ -z "$IMAGE_TAG" ]]; then
   echo "usage: $0 <image_tag>   (Docker Hub tag of the sast/pentest images)" >&2
@@ -46,6 +51,18 @@ echo "==> [2/3] terraform apply (infra/dashboard)"
 terraform -chdir="$DASH" init -input=false
 terraform -chdir="$DASH" apply -input=false -auto-approve
 
+# ---- 3. Frontend env ----------------------------------------------------------------
+echo "==> [3/3] writing frontend/.env.local"
+terraform -chdir="$DASH" output -raw frontend_env_block > "$ROOT_DIR/frontend/.env.local"
+
 cat <<DONE
 
-Orchestrator: ${ORCH_ARN}
+Deployed.
+  Orchestrator: ${ORCH_ARN}
+  API:          $(terraform -chdir="$DASH" output -raw api_base_url)
+  Login (UI):   $(terraform -chdir="$DASH" output -raw cognito_hosted_ui_login_url)
+
+Next:
+  1. Create a user and put them in the 'operator' group (see docs: scripts/make-user.sh).
+  2. cd frontend && npm install && npm run dev   ->  http://localhost:5173
+DONE
