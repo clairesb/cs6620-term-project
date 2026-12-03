@@ -4,3 +4,4 @@ output.json
 *.tfstate
 *.tfstate.*
 .terraform/
+build/
