@@ -84,9 +84,46 @@ resource "terraform_data" "audit_bucket" {
   provisioner "local-exec" {
     when        = destroy
     environment = { AWS_DEFAULT_REGION = self.input.region }
-    command     = "aws s3 rb s3://${self.input.name} --force"
+    command = "aws s3api delete-bucket-policy --bucket ${self.input.name} || true"
   }
 }
+
+resource "terraform_data" "audit_bucket_hardening" {
+  depends_on = [terraform_data.audit_bucket]
+
+  input = {
+    name   = local.audit_bucket
+    region = var.region
+  }
+
+  provisioner "local-exec" {
+    environment = { AWS_DEFAULT_REGION = self.input.region }
+    command     = <<-EOT
+      aws s3api put-bucket-versioning \
+        --bucket ${self.input.name} \
+        --versioning-configuration Status=Enabled
+
+      aws s3api put-public-access-block \
+        --bucket ${self.input.name} \
+        --public-access-block-configuration \
+        "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
+
+      aws s3api put-bucket-policy \
+        --bucket ${self.input.name} \
+        --policy '{
+          "Version": "2012-10-17",
+          "Statement": [{
+            "Sid": "DenyReportDeletionForAuditCompliance",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
+            "Resource": "arn:aws:s3:::${self.input.name}/*"
+          }]
+        }'
+    EOT
+  }
+}
+
 
 # ---------------------------------------------------------------- VPC
 resource "aws_vpc" "main" {
@@ -335,6 +372,7 @@ resource "aws_ecs_service" "svc" {
     aws_nat_gateway.main,
     aws_route_table_association.private,
     terraform_data.audit_bucket,
+    terraform_data.audit_bucket_hardening,
   ]
 }
 

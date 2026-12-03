@@ -1,0 +1,4 @@
+{
+  "private": true,
+  "workspaces": ["audit", "pentest/backend", "sast/backend"]
+}
