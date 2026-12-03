@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Integrated Architecture — Milestone 2</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #fbbf24;
+    --border: #334155;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+  }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 32px; }
+  header h1 { margin: 0 0 4px; font-size: 24px; }
+  header .sub { color: var(--muted); font-size: 14px; }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+  section h2 { margin: 0 0 8px; font-size: 18px; color: var(--accent); }
+  section .lede { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .diagram { background: #0b1220; border-radius: 8px; padding: 12px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--accent2); font-weight: 600; background: #0b1220; }
+  tr:last-child td { border-bottom: none; }
+  code {
+    background: #0b1220;
+    color: #a5f3fc;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .pill.hui    { background: #0ea5e9; color: #012a3c; }
+  .pill.claire { background: #a855f7; color: #1e0a3b; }
+  .pill.m3     { background: #334155; color: #94a3b8; }
+  .pill.shared { background: #22c55e; color: #052e16; }
+  .legend { display: flex; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 40px; }
+  .callout {
+    background: #0b1220;
+    border-left: 3px solid var(--accent2);
+    padding: 12px 16px;
+    margin: 16px 0;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Integrated Architecture — Milestone 2</h1>
+    <div class="sub">
+      CS6620 Group 3 · Cloud-Based Compliance &amp; Audit Platform
+      · updated after proposal-stage feedback
+    </div>
+    <div class="legend">
+      <span><span class="pill hui">HUI</span> frontend + auth + dashboard-api</span>
+      <span><span class="pill claire">CLAIRE</span> VPC, ECS, ALB, scanners, orchestrator</span>
+      <span><span class="pill shared">SHARED</span> audit S3 bucket &mdash; the integration point</span>
+      <span><span class="pill m3">MEMBER 3</span> scope TBD</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>1. What changed from the proposal</h2>
+    <p class="lede">
+      The original proposal split responsibilities into "scheduled scan → Lambda orchestrator → ECS Fargate →
+      S3 (Object Lock) + RDS (metadata)." Three implementation realities forced the architecture to simplify:
+    </p>
+    <table>
+      <thead>
+        <tr><th>Proposal said</th><th>Milestone 1–2 reality</th><th>Why</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>S3 Object Lock for immutable reports</td>
+          <td>Plain S3 bucket written append-only by audit middleware</td>
+          <td>Learner Lab SCP denies <code>s3:GetBucketObjectLockConfiguration</code> &mdash; even the
+              AWS Terraform provider's default refresh call is blocked. We get tamper-evidence
+              through <em>write-only</em> IAM + SHA-256 hashing per record.</td>
+        </tr>
+        <tr>
+          <td>RDS PostgreSQL for scan metadata + findings</td>
+          <td>Each request produces a JSON audit record directly in S3</td>
+          <td>Scans are append-only timeline events; a relational schema added
+              complexity without clear win. The dashboard-api Lambda reshapes S3
+              records on read.</td>
+        </tr>
+        <tr>
+          <td>CloudFront + S3 static hosting for the React SPA</td>
+          <td>Local dev server for Milestone 1 demo; CloudFront deferred</td>
+          <td>Same SCP that blocks Object Lock also denies
+              <code>cloudfront:CreateOriginAccessControl</code>. In the shared
+              integration account we may be able to enable it; otherwise the demo
+              still works on <code>localhost</code> against the real deployed auth + API.</td>
+        </tr>
+        <tr>
+          <td>Lambda orchestrator (one Lambda, scheduled + on-demand)</td>
+          <td>Two Lambdas: WRITE-side orchestrator (triggers scans) + READ-side dashboard-api (serves the dashboard)</td>
+          <td>Cleaner separation of concerns. Trigger logic (cron, authorization,
+              ECS run-task) is unrelated to read logic (list bucket, pair phase records,
+              presign URL).</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <strong>Main architectural insight:</strong> the audit S3 bucket is the single source of truth.
+      All compliance evidence is append-only JSON there, keyed by requestId. Both the write side and read
+      side are stateless &mdash; everything else (dashboard, Lambdas, ECS tasks) can be rebuilt from Terraform
+      in minutes while evidence persists.
+    </div>
+  </section>
+
+  <section>
+    <h2>2. End-to-end architecture</h2>
+    <p class="lede">
+      One AWS account. Two compliance paths (write + read) sharing the audit bucket as integration point.
+    </p>
+    <div class="diagram">
+      <pre class="mermaid">
+graph TB
+    User((Compliance Officer<br/>Browser))
+
+    subgraph "HUI — frontend + auth + read API"
+        direction TB
+        React["React Dashboard<br/><small>localhost:5173 (CloudFront for integration day)</small>"]
+        Cog["Cognito User Pool<br/><small>reviewer / operator / admin</small>"]
+        APIGW["API Gateway (HTTP)<br/><small>Cognito JWT authorizer</small>"]
+        DashAPI["Lambda: dashboard-api<br/><small>reads S3, pairs by requestId, serves JSON</small>"]
+    end
+
+    subgraph "CLAIRE — infra + scanners + write path"
+        direction TB
+        VPC["VPC + 2 AZ subnets<br/><small>public = ALB, private = ECS tasks + NAT</small>"]
+        ALB["Application Load Balancer<br/><small>pentest:80, sast:8080</small>"]
+        ECS["ECS Fargate services<br/><small>pentest + sast, image from Docker Hub</small>"]
+        Audit["Node.js audit middleware<br/><small>in each scanner container</small>"]
+        Orch["Lambda: orchestrator (write)<br/><small>EventBridge cron / dashboard trigger → ALB</small>"]
+    end
+
+    subgraph "SHARED"
+        direction TB
+        S3[("S3: audit-logs-&lt;acct&gt;-us-east-1<br/><small>append-only JSON records, keyed by requestId</small>")]
+    end
+
+    User -- "HTTPS" --> React
+    User -- "OAuth code" --> Cog
+    React -- "Bearer JWT" --> APIGW
+    APIGW -- "verify JWT locally<br/>(cognito public key)" --> Cog
+    APIGW --> DashAPI
+    DashAPI -- "ListObjectsV2 + GetObject + presign" --> S3
+
+    Orch -- "fire scan request" --> ALB
+    ALB --> ECS
+    ECS --> Audit
+    Audit -- "PutObject per phase" --> S3
+
+    classDef hui    fill:#0ea5e9,stroke:#0369a1,color:#012a3c,font-weight:bold;
+    classDef claire fill:#a855f7,stroke:#7e22ce,color:#fff,font-weight:bold;
+    classDef shared fill:#22c55e,stroke:#15803d,color:#052e16,font-weight:bold;
+    class React,Cog,APIGW,DashAPI hui;
+    class VPC,ALB,ECS,Audit,Orch claire;
+    class S3 shared;
+      </pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. The compliance loop in one request</h2>
+    <p class="lede">
+      Follow a single "Run scan now" click from click to evidence to dashboard refresh.
+    </p>
+    <div class="diagram">
+      <pre class="mermaid">
+sequenceDiagram
+    actor U as Compliance Officer
+    participant React
+    participant APIGW as API Gateway
+    participant Orch as orchestrator (Claire)
+    participant ALB
+    participant ECS as ECS task
+    participant Audit as audit middleware
+    participant S3
+    participant DashAPI as dashboard-api (Hui)
+
+    U->>React: Click "Run scan now"
+    React->>APIGW: POST /scans/run + Bearer JWT
+    APIGW->>Orch: invoke
+    Orch->>ALB: POST /scan or /scan/code
+    ALB->>ECS: forward to Fargate task
+    ECS->>Audit: begin request (middleware)
+    Audit->>S3: PutObject phase=request (requestId=X)
+    ECS->>ECS: run scanner
+    Audit->>S3: PutObject phase=response (requestId=X, findings[])
+    ECS-->>Orch: 200
+    Orch-->>APIGW: scanId=X
+    APIGW-->>React: { scanId: "X" }
+
+    Note over React,DashAPI: Dashboard polls / user clicks refresh
+    React->>APIGW: GET /scans + Bearer JWT
+    APIGW->>DashAPI: invoke
+    DashAPI->>S3: ListObjectsV2 + GetObject
+    DashAPI->>DashAPI: pair request+response by requestId, extract findings
+    DashAPI-->>APIGW: { scans: [X, ...] }
+    APIGW-->>React: 200
+    React-->>U: Table shows scan X with findings
+      </pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Integration contract</h2>
+    <p class="lede">
+      Three contracts bind the two slices together. Everything else is implementation detail that each
+      slice can refactor independently.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Contract</th><th>Owner</th><th>Shape</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Audit record JSON</td>
+          <td><span class="pill claire">CLAIRE</span></td>
+          <td>
+            <code>{ schemaVersion, phase, requestId, service, receivedAt,
+              request: { method, path, body }, response: { status, body } }</code>
+            &mdash; emitted by both scanners' audit middleware. Dashboard-api depends on
+            <code>phase</code>, <code>requestId</code>, <code>service</code>, <code>receivedAt</code>,
+            and <code>response.body</code> having the shape SAST or Pentest already return.
+          </td>
+        </tr>
+        <tr>
+          <td>Audit bucket name</td>
+          <td><span class="pill shared">SHARED</span></td>
+          <td>
+            <code>audit-logs-&lt;accountId&gt;-&lt;region&gt;</code>. Auto-resolved by dashboard-api via
+            <code>sts:GetCallerIdentity</code>; overridable via Terraform
+            <code>var.audit_bucket</code>.
+          </td>
+        </tr>
+        <tr>
+          <td>Dashboard API routes</td>
+          <td><span class="pill hui">HUI</span></td>
+          <td>
+            <code>GET /scans</code>, <code>GET /scans/{id}/findings/{fid}</code>,
+            <code>POST /scans/{id}/export</code>. All Cognito-protected. Orchestrator Lambda
+            is free to add <code>POST /scans/run</code> on the same API Gateway (not yet wired).
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>5. Ownership map (which teammate deploys what)</h2>
+    <table>
+      <thead>
+        <tr><th>Terraform workspace</th><th>What it builds</th><th>Owner</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>main.tf</code> at repo root (<code>claire-dev</code> branch)</td>
+          <td>VPC, 2× subnet pairs, NAT, S3 gateway endpoint, ALB + target groups + listeners,
+              ECS cluster + task defs + services, audit S3 bucket (via local-exec workaround),
+              CloudWatch log groups</td>
+          <td><span class="pill claire">CLAIRE</span></td>
+        </tr>
+        <tr>
+          <td><code>infra/dashboard/*.tf</code></td>
+          <td>Cognito User Pool + Hosted UI + groups, HTTP API Gateway + Cognito JWT authorizer,
+              dashboard-api Lambda, (CloudFront if available in integration account)</td>
+          <td><span class="pill hui">HUI</span></td>
+        </tr>
+        <tr>
+          <td>Orchestrator Lambda Terraform</td>
+          <td>EventBridge cron rule, Lambda that POSTs to ALB listener URL, API Gateway
+              integration for on-demand triggers</td>
+          <td><span class="pill claire">CLAIRE</span> (planned, not yet started)</td>
+        </tr>
+        <tr>
+          <td>?</td>
+          <td>?</td>
+          <td><span class="pill m3">MEMBER 3</span> &mdash; awaiting first commit</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <strong>Deploy order for the integrated demo:</strong>
+      <ol style="margin: 8px 0 0;">
+        <li>Claire applies her <code>main.tf</code> first &mdash; creates the audit bucket and ALB.</li>
+        <li>Hui applies <code>infra/dashboard/</code> second &mdash; with <code>var.audit_bucket</code>
+            empty so the Lambda auto-resolves to the same name Claire's stack created.</li>
+        <li>Claire seeds a few test scans via <code>curl $ALB/scan ...</code> so the audit bucket
+            isn't empty during the demo.</li>
+        <li>Hui opens the dashboard, signs in, sees Claire's scans.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>6. What we would do differently (slide-deck ammunition)</h2>
+    <ul>
+      <li><strong>Pick one Terraform workspace earlier.</strong> Two separate workspaces are working
+          because the integration contract is thin, but merging state would simplify destroy/apply.
+          Deferred to post-course.</li>
+      <li><strong>Start with Learner Lab SCP discovery.</strong> We lost ~4 hours on Milestone 1 to
+          CloudFront OAC + S3 Object Lock denials that would have been obvious from one
+          "which API actions does my role actually permit" probe up front.</li>
+      <li><strong>Lock the audit record schema before the audit middleware shipped.</strong> The
+          dashboard-api Lambda has defensive code for multiple shapes because the SAST and Pentest
+          scanner response bodies diverge. A shared TypeScript type would have forced that
+          conversation earlier.</li>
+      <li><strong>Role sizing.</strong> Proposal's "Backend &amp; Docker" is two workstreams
+          (containerization vs. data-plane extension), not one. Claire absorbed both; a cleaner
+          split would have left her more room for the orchestrator Lambda earlier.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Open this in a browser: <code>open Docs/architecture-integrated.html</code> &middot;
+    source: <code>Docs/architecture-integrated.html</code>
+  </footer>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: "dark",
+    themeVariables: {
+      darkMode: true,
+      primaryColor: "#1e293b",
+      primaryTextColor: "#e2e8f0",
+      primaryBorderColor: "#475569",
+      lineColor: "#94a3b8",
+      secondaryColor: "#334155",
+      tertiaryColor: "#0f172a",
+      fontSize: "13px"
+    },
+    sequence: { useMaxWidth: true, mirrorActors: false, wrap: true }
+  });
+</script>
+</body>
+</html>
