@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 # One-shot deploy: scanner infra + orchestrator (repo root) -> dashboard infra -> frontend env.
-# Run from the repo root:  ./scripts/deploy.sh <image_tag>
+# Run from anywhere (repo root, scripts/, or elsewhere):
+#   ./scripts/deploy.sh <image_tag>      # from the repo root
+#   ./deploy.sh <image_tag>              # from scripts/
 #   e.g. ./scripts/deploy.sh sha-e67ea5a
 #
 # Prereqs: terraform >= 1.6, aws CLI, valid Learner Lab credentials
 #          (source .envrc if you use .credentials/aws).
 set -euo pipefail
 
-# Works whether this file lives in scripts/ or at the repo root.
+# Resolve the repo root from this file's location, not the caller's cwd, so it works
+# from the root, from scripts/, or from anywhere else. Also tolerates this file being
+# moved to the repo root.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ -f "$HERE/main_claire_test.tf" ]]; then ROOT_DIR="$HERE"; else ROOT_DIR="$(cd "$HERE/.." && pwd)"; fi
 if [[ ! -f "$ROOT_DIR/main_claire_test.tf" ]]; then
   echo "can't find the repo root (looked for main_claire_test.tf in $ROOT_DIR)" >&2
   exit 1
 fi
+cd "$ROOT_DIR"   # so relative paths (e.g. .credentials/aws from .envrc) behave the same everywhere
 IMAGE_TAG="${1:-}"
 if [[ -z "$IMAGE_TAG" ]]; then
   echo "usage: $0 <image_tag>   (Docker Hub tag of the sast/pentest images)" >&2
