@@ -1,6 +1,49 @@
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Node
 node_modules/
-.credentials/
+dist/
+*.tsbuildinfo
+.env.local
+.env.*.local
 output.json
+
+# Claire's local AWS credentials (from .envrc workflow)
+.credentials/
+
+# Terraform
+**/.terraform/
 *.tfstate
 *.tfstate.*
-.terraform/
+*.tfstate.backup
+*.tfvars
+!*.tfvars.example
+**/.build/
+
+# Lambda package artifacts (stub-lambda renamed to dashboard-api)
+**/dashboard-api/*.zip
+**/stub-lambda/*.zip
+
+# Personal milestone prep (local only; not for teammates)
+# Milestone 1 personal docs
+Docs/milestone-1/DEMO_SCRIPT.md
+Docs/milestone-1/TODAY_ACTION_PLAN.md
+Docs/milestone-1/MILESTONE1_RUNBOOK.md
+Docs/milestone-1/REFLECTION_*.md
+Docs/milestone-1/REFLECTION_*.pdf
+# Milestone 2 personal docs
+Docs/milestone-2/MILESTONE2_SLIDES_OUTLINE.md
+Docs/milestone-2/MILESTONE2_INTEGRATION_CHECKLIST.md
+# Cross-stage working notes
+Docs/reference/SESSION_STATE.md
+
+# Course material PDFs (not for redistribution)
+*.pdf
+
+# Local build staging
+.submission_build/

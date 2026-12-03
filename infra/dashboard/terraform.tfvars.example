@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars and fill in from `aws sts get-caller-identity`.
+# In Learner Lab, Lambda must use the pre-provisioned LabRole.
+lambda_execution_role_arn = "arn:aws:iam::123456789012:role/LabRole"
+
+# OPTIONAL — Claire's audit S3 bucket. Leave empty to let the dashboard-api
+# Lambda auto-resolve audit-logs-<accountId>-<region> via STS. Set explicitly
+# when integrating in a shared account whose bucket differs from the pattern.
+# audit_bucket = ""
+
+# OPTIONAL — Set LOG_LEVEL=debug when debugging the integration path, to see
+# per-record parsing output in /aws/lambda/cs6620-compliance-dev-dashboard-api.
+# lambda_log_level = "info"
+
+# OPTIONAL — Wires POST /scans/run on API Gateway to Claire's write-side
+# orchestrator Lambda. Leave both empty until her Lambda is deployed, then
+# set both together from her terraform output. Must be both or neither.
+# orchestrator_lambda_arn           = "arn:aws:lambda:us-east-1:123456789012:function:cs6620-orchestrator"
+# orchestrator_lambda_function_name = "cs6620-orchestrator"
