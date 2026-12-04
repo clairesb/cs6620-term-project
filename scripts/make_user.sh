@@ -14,4 +14,5 @@ aws cognito-idp admin-create-user --user-pool-id "$POOL" --username "$EMAIL" \
 aws cognito-idp admin-set-user-password --user-pool-id "$POOL" --username "$EMAIL" \
   --password "$PASSWORD" --permanent
 aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username "$EMAIL" --group-name "$GROUP"
-echo "created $EMAIL in group '$GROUP'"
+echo "created $EMAIL in group '$GROUP', user pool: '$POOL'"
+# Thanks, Claude!
